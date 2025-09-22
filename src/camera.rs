@@ -166,6 +166,8 @@ pub struct CameraController {
     right: bool,
     up: bool,
     down: bool,
+    zoom_in: bool,
+    zoom_out: bool,
 }
 
 impl CameraController {
@@ -173,12 +175,14 @@ impl CameraController {
         Self {
             speed: 1.0,
             look_speed: 0.001,
-            fwd: false,
+            fwd: false, //values indicating whether the forward/back/... keys are pressed
             back: false,
             left: false,
             right: false,
             up: false,
             down: false,
+            zoom_in: false,
+            zoom_out: false,
         }
     }
     pub fn key(&mut self, key_event: &KeyEvent) {
@@ -186,40 +190,43 @@ impl CameraController {
         let mut temp: bool = false;
         match key_event.physical_key {
             PhysicalKey::Code(kc) => {
-                *match kc {
+                *match kc { //create a reference to the self member intended to be changed
                     KeyCode::KeyW => &mut self.fwd,
                     KeyCode::KeyS => &mut self.back,
                     KeyCode::KeyA => &mut self.left,
                     KeyCode::KeyD => &mut self.right,
                     KeyCode::Space => &mut self.up,
                     KeyCode::ShiftLeft => &mut self.down,
+                    KeyCode::BracketLeft => &mut self.zoom_in,
+                    KeyCode::BracketRight => &mut self.zoom_out,
                     _ => &mut temp,
-                } = sc;
+                } = sc; //set it to the key state
             },
             _ => {}
         }
     }
     pub fn update_camera(&self, camera: &mut Camera, dt: f64) {
-        let delta = -Vector4::new(self.right as u8 as f64-self.left as u8 as f64,self.up as u8 as f64-self.down as u8 as f64,self.fwd as u8 as f64-self.back as u8 as f64,0.0);
+        camera.fovy *= ((self.zoom_out as u8 as f64 - self.zoom_in as u8 as f64) * dt).exp();
+        if camera.fovy >= 110.0 {camera.fovy = 110.0;}
+        if camera.fovy < 0.001 {camera.fovy = 0.001;}
+        let delta = -Vector4::new(self.right as u8 as f64-self.left as u8 as f64,self.up as u8 as f64-self.down as u8 as f64,self.fwd as u8 as f64-self.back as u8 as f64,0.0); //create motion vector
         if let Some(ivp) = camera.view_matrix().invert() {
-            let delta = ivp * delta;
-            let delta = Vector3::new(delta.x,delta.y,delta.z);
-            camera.pos += delta * self.speed * dt;
+            let delta = ivp * delta; //rotate motion vector into absolute coordinates
+            let delta = Vector3::new(delta.x,delta.y,delta.z); //project vector onto vec3
+            camera.pos += delta * self.speed * dt; //move position by distance travelled
         }
     }
     pub fn mouse_move(&self, camera: &mut Camera, delta: (f64, f64)) {
-        //let up_dot = camera.dir.dot(camera.up);
-        //let side_dot = (1.0-up_dot*up_dot).sqrt();
-        let delta = Vector4::new(-delta.0 * self.look_speed, delta.1 * self.look_speed,0.0, 0.0);
+        let delta = Vector4::new(-delta.0 * self.look_speed, delta.1 * self.look_speed,0.0, 0.0); //find the view deltas
         if let Some(ivp) = camera.view_matrix().invert() {
-            let delta = ivp * delta;
+            let delta = ivp * delta; //convert to absolute
             let delta = Vector3::new(delta.x,delta.y,delta.z);
-            camera.dir = (camera.dir+delta*(camera.fovy*0.00872664626).tan()).normalize();
-            camera.up = (camera.up-camera.dir*camera.up.dot(camera.dir)).normalize();
+            camera.dir = (camera.dir+delta*(camera.fovy*0.00872664626).tan()).normalize(); //modify the forward vector
+            camera.up = (camera.up-camera.dir*camera.up.dot(camera.dir)).normalize(); //make the up vector orthogonal
         }
     }
 
     pub fn modify_speed(&mut self, delta: f64) {
-        self.speed *= (delta*0.3).exp();
+        self.speed *= (delta*0.3).exp(); //exponential speed change
     }
 }

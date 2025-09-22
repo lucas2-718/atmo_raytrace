@@ -5,6 +5,11 @@ use wgpu::{BufferAddress, Color, ColorTargetState, CommandEncoder, Device, Error
 use wgpu::BindGroupLayout;
 use crate::wgsl;
 
+pub fn load_shader(device: &Device, label: &str, path: &str) -> Result<ShaderModule,Error> {
+    let code = wgsl::load_file(path);
+    create_shader(device, label, &code)
+}
+
 pub fn create_shader(device: &Device, label: &str, code: &str) -> Result<ShaderModule,Error> {
     let code = wgsl::GenericsCode::new(code.to_string()).compile();
     device.push_error_scope(ErrorFilter::Validation);
@@ -13,7 +18,7 @@ pub fn create_shader(device: &Device, label: &str, code: &str) -> Result<ShaderM
         source: wgpu::ShaderSource::Wgsl((&code).into()),
     });
     match executor::block_on(device.pop_error_scope()) {
-        Some(e) => Err(e),
+        Some(e) => {println!("{}",e); Err(e)},
         None => Ok(shader),
     }
 }
@@ -26,13 +31,13 @@ pub fn vfrp(device: &Device, shader: Option<ShaderModule>, label: &str, render_p
             layout: Some(render_pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
-                entry_point: "vs_main",
+                entry_point: Some("vs_main"),
                 buffers: vbuffers,
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: "fs_main",
+                entry_point: Some("fs_main"),
                 targets: fbuffers,
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),

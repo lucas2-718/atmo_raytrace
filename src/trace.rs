@@ -14,7 +14,7 @@ impl TracePipelines {
                 push_constant_ranges: &[],
             });
         Self {
-            basic: super::shaders::vfrp(device,super::shaders::create_shader(device,"trace shader",include_str!("shaders/trace.wgsl")).ok(),"basic trace pipeline",&render_pipeline_layout,&[],&[Some(screen_state)])
+            basic: super::shaders::vfrp(device,super::shaders::load_shader(device,"trace shader","shaders/trace.wgsl").ok(),"basic trace pipeline",&render_pipeline_layout,&[],&[Some(screen_state)])
         }
     }
 }

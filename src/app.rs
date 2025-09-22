@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use wgpu::{Adapter, CommandEncoder, Device, Id, Instance, MemoryHints, PresentMode, Queue, Surface, SurfaceCapabilities, SurfaceTexture, TextureView};
+use wgpu::{Adapter, CommandEncoder, Device, Instance, MemoryHints, PresentMode, Queue, Surface, SurfaceCapabilities, SurfaceTexture, TextureView};
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseScrollDelta, WindowEvent};
@@ -150,7 +150,7 @@ impl<'a> State<'a> {
     }
 
     fn create_gpu_instance() -> Instance {
-        Instance::new(wgpu::InstanceDescriptor {
+        Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::PRIMARY,
             ..Default::default()
         })

@@ -6,7 +6,7 @@ mod trace;
 mod buffer;
 mod camera;
 mod wgsl;
-mod planartrace;
+//mod planartrace;
 
 use std::time::SystemTime;
 use cgmath::{Point3, Vector3};
@@ -24,16 +24,17 @@ use crate::pipelines::Pipelines;
 
 
 
-pub struct Game<'a> {
+pub struct Demo<'a> {
     state: State<'a>,
     pipelines: Option<Pipelines>,
     camera: Camera,
     camera_controller: CameraController,
     latest_frame: SystemTime,
     cursor_grab: bool,
+    screen_state: wgpu::ColorTargetState,
 }
 
-impl<'a> App for Game<'a> {
+impl<'a> App for Demo<'a> {
     fn new(window: Window) -> Self {
         let state = State::new(window);
         let screen_state = wgpu::ColorTargetState { // 4.
@@ -42,21 +43,23 @@ impl<'a> App for Game<'a> {
             write_mask: wgpu::ColorWrites::ALL,
         };
         let camera = Camera::new(&state.device,Point3::new(3.0,3.0, 3.0), Vector3::new(1.0,0.0, 0.0), state.config.width as f64 / state.config.height as f64);
-        let mut game = Game {
+        let mut demo = Demo {
             pipelines: None,
             state,
             camera,
             camera_controller: CameraController::new(),
             latest_frame: SystemTime::now(),
             cursor_grab: true,
+            screen_state,
         };
-        let pipelines = Pipelines::new(&game,screen_state);
-        game.pipelines = Some(pipelines);
-        game
+        let pipelines = Pipelines::new(&demo,demo.screen_state.clone());
+        demo.pipelines = Some(pipelines);
+        demo
     }
     fn render(&mut self) {
         let current = SystemTime::now();
         let dt = current.duration_since(self.latest_frame);
+        print!("{:?}                   \r",dt);
         let dt = match dt {
             Ok(duration) => duration.as_secs_f64(),
             _ => 0.0,
@@ -88,12 +91,10 @@ impl<'a> App for Game<'a> {
         });
 
 
-        shaders::draw_use(&self.pipelines.as_ref().unwrap().voxel_pipeline.basic, &mut render_pass, |pass|{
+        shaders::draw_use(&self.pipelines.as_ref().unwrap().trace_pipeline.basic, &mut render_pass, |pass|{
             self.camera.bind_group(pass,0);
             pass.draw(0..3,0..1);
         });
-
-
 
         drop(render_pass);
 
@@ -111,7 +112,8 @@ impl<'a> App for Game<'a> {
         match key_event.physical_key {
             PhysicalKey::Code(kc) => {
                 match kc {
-                    KeyCode::Escape => {self.state.release_cursor();},
+                    KeyCode::Escape => {self.state.release_cursor(); self.cursor_grab = true;},
+                    KeyCode::Tab => {self.pipelines = Some(Pipelines::new(&self,self.screen_state.clone()))}
                     _ => {}
                 }
             }
@@ -121,12 +123,15 @@ impl<'a> App for Game<'a> {
         self.state.key(key_event)
     }
     fn mouse_move(&mut self, delta: (f64, f64)) {
-        self.camera_controller.mouse_move(&mut self.camera, (delta.0, delta.1));
+        if !self.cursor_grab {
+            self.camera_controller.mouse_move(&mut self.camera, (delta.0, delta.1));
+        }
         self.state.mouse_move(delta);
     }
     fn mouse(&mut self, state: ElementState) {
         if self.cursor_grab&(state==ElementState::Pressed) {
             self.state.grab_cursor();
+            self.cursor_grab = false;
         }
     }
     fn mouse_wheel(&mut self, delta: (f64, f64)) {
@@ -135,5 +140,5 @@ impl<'a> App for Game<'a> {
 }
 
 fn main() {
-    main_loop::<Game>();
+    main_loop::<Demo>();
 }

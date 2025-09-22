@@ -31,7 +31,8 @@ impl<T: Pod + Zeroable> Buffer<T> {
     pub fn len(&self) -> u32 {
         self.len
     }
+    /*
     fn write(&self,queue: &Queue, offset: u64, data: &[T]) {
         queue.write_buffer(&self.buffer,offset,bytemuck::cast_slice(data));
-    }
+    }*/
 }
